@@ -21,11 +21,13 @@ export default function PracticePage() {
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [explanation, setExplanation] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState('');
   const { completeQuestion } = useApp();
   const q = questions[index];
 
   const choose = async (i: number) => {
     if (selected !== null) return;
+    setSubmissionError('');
     setSelected(i);
     setSubmitting(true);
     try {
@@ -35,16 +37,17 @@ export default function PracticePage() {
       setXpEarned(x => x + result.xpAwarded);
       setExplanation(result.explanation);
     } catch {
-      setIsCorrect(false);
-      setExplanation('Your answer could not be checked. Please check your connection and try again.');
+      setSelected(null);
+      setIsCorrect(null);
+      setSubmissionError('We could not check that answer. Check your connection and select an answer to retry.');
     } finally { setSubmitting(false); }
 
   };
   const next = () => {
     if (index === questions.length - 1) setFinished(true);
-    else { setIndex(i => i + 1); setSelected(null); setIsCorrect(null); setExplanation(''); }
+    else { setIndex(i => i + 1); setSelected(null); setIsCorrect(null); setExplanation(''); setSubmissionError(''); }
   };
-  const restart = () => { setIndex(0); setSelected(null); setFinished(false); setCorrect(0); setXpEarned(0); setIsCorrect(null); setExplanation(''); };
+  const restart = () => { setIndex(0); setSelected(null); setFinished(false); setCorrect(0); setXpEarned(0); setIsCorrect(null); setExplanation(''); setSubmissionError(''); };
 
   return (
     <AppLayout title="Practice centre" subtitle="A quick session to sharpen your thinking. Progress in demo mode is saved on this device.">
@@ -62,6 +65,7 @@ export default function PracticePage() {
                 <span className="text-[10px] font-semibold uppercase tracking-widest text-white/30">Question {index + 1} of {questions.length}</span>
               </div>
               <h2 className="font-display mt-8 text-2xl font-semibold leading-snug md:text-3xl">{q.q}</h2>
+              {submissionError && <p role="alert" className="mt-6 rounded-xl border border-rose-300/20 bg-rose-300/[.06] p-3 text-xs leading-5 text-rose-100">{submissionError}</p>}
               <div className="mt-8 space-y-3">
                 {q.options.map((option, i) => {
                   const stateClass = selected === null || submitting
