@@ -1,0 +1,3 @@
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+export function SectionHeading({title,description,href,linkText='View all'}:{title:string;description?:string;href?:string;linkText?:string}){return <div className="mb-5 flex items-end justify-between gap-4"><div><h2 className="font-display text-lg font-semibold tracking-tight md:text-xl">{title}</h2>{description&&<p className="mt-1 text-xs text-white/40 md:text-sm">{description}</p>}</div>{href&&<Link href={href} className="shrink-0 text-xs font-semibold text-violet-300 hover:text-violet-200">{linkText} <ArrowRight className="ml-1 inline" size={13}/></Link>}</div>}

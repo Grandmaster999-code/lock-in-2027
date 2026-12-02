@@ -1,0 +1,8 @@
+'use client';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Float, MeshDistortMaterial, Sparkles, TorusKnot } from '@react-three/drei';
+import { Suspense, useRef } from 'react';
+import * as THREE from 'three';
+function Core(){const mesh=useRef<THREE.Mesh>(null);useFrame((state,delta)=>{if(mesh.current){mesh.current.rotation.x+=delta*.12;mesh.current.rotation.y+=delta*.2;mesh.current.position.y=Math.sin(state.clock.elapsedTime*.7)*.08}});return <Float speed={1.3} rotationIntensity={.35} floatIntensity={.5}><mesh ref={mesh}><icosahedronGeometry args={[1.22,5]}/><MeshDistortMaterial color="#8060eb" roughness={.22} metalness={.55} distort={.28} speed={1.4}/></mesh><mesh scale={1.55} rotation={[.8,.2,.1]}><torusGeometry args={[1.45,.012,12,160]}/><meshBasicMaterial color="#7bdfff" transparent opacity={.7}/></mesh><mesh scale={1.78} rotation={[1.15,.6,.8]}><torusGeometry args={[1.45,.008,10,160]}/><meshBasicMaterial color="#a98bff" transparent opacity={.48}/></mesh></Float>}
+function Scene(){const ref=useRef<THREE.Group>(null);useFrame((state)=>{if(ref.current)ref.current.rotation.z=Math.sin(state.clock.elapsedTime*.15)*.12});return <group ref={ref}><Core/><Sparkles count={80} scale={5} size={2.1} speed={.25} opacity={.72} color="#b6a2ff"/><Sparkles count={35} scale={6} size={1.2} speed={.5} opacity={.55} color="#62dcff"/></group>}
+export default function HeroScene(){return <div className="absolute inset-0"><Canvas camera={{position:[0,0,5.5],fov:42}} dpr={[1,1.6]} gl={{alpha:true,antialias:true}}><ambientLight intensity={1.2}/><pointLight position={[3,3,4]} intensity={22} color="#a78bfa"/><pointLight position={[-3,-2,2]} intensity={12} color="#4fdcff"/><Suspense fallback={null}><Scene/></Suspense></Canvas></div>}

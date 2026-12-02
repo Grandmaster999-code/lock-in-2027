@@ -1,0 +1,25 @@
+'use client';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut as firebaseSignOut, updateProfile } from 'firebase/auth';
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db, firebaseEnabled } from '@/lib/firebase';
+type User = {uid?:string;name:string;email:string;year:string;xp:number};
+type AppContextType = {user:User|null;signIn:(email:string,password:string)=>Promise<void>;signUp:(name:string,email:string,password:string)=>Promise<void>;signInGoogle:()=>Promise<void>;signOut:()=>Promise<void>;completeQuestion:(questionId:string,answerIndex:number)=>Promise<{correct:boolean;awarded:boolean;xpAwarded:number;explanation:string}>;updateSettings:(name:string,year:string)=>Promise<void>;isFirebaseEnabled:boolean};
+const Ctx=createContext<AppContextType|null>(null);
+const initial:User={name:'Demo Learner',email:'demo@lockin.study',year:'Year 10',xp:2840};
+async function ensureUser(uid:string,name:string,email:string){if(!db)return;const ref=doc(db,'users',uid);const snap=await getDoc(ref);if(!snap.exists())await setDoc(ref,{displayName:name,email,yearLevel:'Not set',totalXP:0,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),privacy:{showInLeaderboard:false}});const fresh=await getDoc(ref);const d=fresh.data();return {uid,name:d?.displayName||name,email,year:d?.yearLevel||'Choose your year',xp:d?.totalXP||0} as User}
+export function AppProvider({children}:{children:ReactNode}){
+ const [user,setUser]=useState<User|null>(null);const [ready,setReady]=useState(false);
+ useEffect(()=>{if(firebaseEnabled&&auth){const unsub=onAuthStateChanged(auth,async u=>{if(!u){setUser(null);setReady(true);return}try{const profile=await ensureUser(u.uid,u.displayName||'Learner',u.email||'');setUser(profile||{uid:u.uid,name:u.displayName||'Learner',email:u.email||'',year:'Choose your year',xp:0})}catch{setUser({uid:u.uid,name:u.displayName||'Learner',email:u.email||'',year:'Choose your year',xp:0})}setReady(true)});return ()=>unsub()}else{try{const raw=localStorage.getItem('lockin-demo-user');if(raw)setUser(JSON.parse(raw))}catch{}setReady(true)}},[]);
+ const saveDemo=(u:User|null)=>{setUser(u);try{if(u)localStorage.setItem('lockin-demo-user',JSON.stringify(u));else localStorage.removeItem('lockin-demo-user')}catch{}};
+ const value=useMemo<AppContextType>(()=>({user,isFirebaseEnabled:firebaseEnabled,
+  signIn:async(email,password)=>{if(firebaseEnabled&&auth){await signInWithEmailAndPassword(auth,email,password)}else{saveDemo({...initial,email,name:email.split('@')[0]||'Learner'})}},
+  signUp:async(name,email,password)=>{if(firebaseEnabled&&auth){const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:name});const profile=await ensureUser(cred.user.uid,name,email);setUser(profile||{uid:cred.user.uid,name,email,year:'Choose your year',xp:0})}else{saveDemo({name,email,year:'Choose your year',xp:0})}},
+  signInGoogle:async()=>{if(firebaseEnabled&&auth){await signInWithPopup(auth,new GoogleAuthProvider())}else{saveDemo(initial)}},
+  signOut:async()=>{if(firebaseEnabled&&auth){await firebaseSignOut(auth)}else saveDemo(null)},
+  completeQuestion:async(questionId,answerIndex)=>{const token=firebaseEnabled&&auth?await auth.currentUser?.getIdToken():undefined;const headers:Record<string,string>={'Content-Type':'application/json'};if(token)headers.Authorization=`Bearer ${token}`;const response=await fetch('/api/complete-question',{method:'POST',headers,body:JSON.stringify({questionId,answerIndex,attemptId:crypto.randomUUID()})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not validate your answer.');let xpAwarded=0;if(data.correct&&user&&!firebaseEnabled){saveDemo({...user,xp:user.xp+20});xpAwarded=20}if(data.awarded&&user){setUser({...user,xp:data.totalXP});xpAwarded=20}return {correct:Boolean(data.correct),awarded:Boolean(data.awarded)||xpAwarded>0,xpAwarded,explanation:String(data.explanation||'Review the lesson and try another question.')}},
+  updateSettings:async(name,year)=>{const cleanName=name.trim();if(!cleanName)throw new Error('Please enter a display name.');if(firebaseEnabled&&auth?.currentUser&&db){await updateProfile(auth.currentUser,{displayName:cleanName});await updateDoc(doc(db,'users',auth.currentUser.uid),{displayName:cleanName,yearLevel:year,updatedAt:serverTimestamp()});setUser(current=>current?{...current,name:cleanName,year}:current)}else if(user)saveDemo({...user,name:cleanName,year})}
+ }),[user]);
+ return <Ctx.Provider value={value}>{ready?children:<div className="grid min-h-screen place-items-center bg-[#080a12] text-sm text-white/45">Preparing your learning space…</div>}</Ctx.Provider>
+}
+export function useApp(){const c=useContext(Ctx);if(!c)throw new Error('useApp must be used inside AppProvider');return c}

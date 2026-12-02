@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow create: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['displayName','email','yearLevel','totalXP','createdAt','updatedAt','privacy'])
+        && request.resource.data.totalXP == 0;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      // Learners can edit only display name and year. XP fields remain server-only.
+      allow update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','yearLevel','updatedAt'])
+        && request.resource.data.totalXP == resource.data.totalXP
+        && request.resource.data.email == resource.data.email;
+      allow delete: if false;
+      match /attempts/{attemptId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export function Brand({small=false}:{small?:boolean}){return <Link href="/" className="inline-flex items-center gap-2.5"><span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-400 via-violet-600 to-cyan-400 shadow-glow"><span className="font-display text-lg font-bold text-white">L</span></span><span className={`font-display font-bold tracking-[-.06em] ${small?'text-lg':'text-xl'}`}>lock<span className="text-violet-300">in.</span></span></Link>}
